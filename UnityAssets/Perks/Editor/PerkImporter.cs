@@ -269,9 +269,15 @@ public static class PerkImporter
         mat.SetColor("_EmissionColor", Color.black);
         mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
 
-        // The sign lights up with its own picture; the plugin switches emission off when the machine has no power
+        // The sign lights up with its own picture; the plugin switches emission off when the machine has no power.
+        // A material with its own _e.png lights only that (PHD Flopper: one material for the whole machine, which all
+        // glowed in the dark; tools/make_phd_emission.py)
         if (se.Name.EndsWith(perk.SignSuffix) && albedo != null)
-            SetEmission(mat, albedo, new Color(0.9f, 0.82f, 0.82f) * perk.Bright);
+        {
+            string lit = FindBySuffix(imageDir, "_e.png");
+            SetEmission(mat, lit != null ? Vibrant(ImportTexture(lit, TextureImporterType.Default, true)) : albedo,
+                new Color(0.9f, 0.82f, 0.82f) * perk.Bright);
+        }
 
         // The fridge coil on the back: a cut-out card
         if (se.Name.EndsWith("_coil") && albedo != null)

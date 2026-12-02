@@ -98,7 +98,7 @@ namespace PerkBeverages
             // Out of the hands: drunk if the bottle leaves the gear (the game takes it a moment after the hands change)
             if (_rearm && PerkPlugin.InHideout)
                 PerkUncensored.SetArmed(true);
-            PerkPlugin.Instance.StartCoroutine(ConfirmDrunk(_drinking, _bottleId, player));
+            PerkPlugin.Instance.StartCoroutine(ConfirmDrunk(_drinking, _bottleId, player, Time.time - _since));
             _drinking = null;
             _expected = null;
             _rearm = false;
@@ -128,14 +128,19 @@ namespace PerkBeverages
         }
 
         /// <summary>Up to <see cref="ConsumeWait"/> for the bottle to leave the gear: drunk, or only put away.</summary>
-        private static IEnumerator ConfirmDrunk(PerkDef perk, string bottleId, Player player)
+        private static IEnumerator ConfirmDrunk(PerkDef perk, string bottleId, Player player, float inHands)
         {
+            // One line a drink: how long the bottle was in the hands (the item's shown "Use time", PerkStashUse.ShownUseTime)
+            Log($"{perk.Name}: {inHands:0.00} s in the hands.");
             for (float until = Time.time + ConsumeWait; Time.time < until; )
             {
                 if (player == null || player.Inventory?.Equipment?.GetAllItems().All(i => i.Id.ToString() != bottleId) != false)
                 {
                     // The bottle smashed a moment ago, at the end of the throw
                     PerkSplash.Smash(perk, player);
+                    // PHD Flopper's raid effect is ours (the other perks' are the game's own buffs, from the bottle)
+                    if (perk.Id == "phd")
+                        PerkRaidPhd.Drunk();
                     yield return AfterDrink(perk);
                     yield break;
                 }

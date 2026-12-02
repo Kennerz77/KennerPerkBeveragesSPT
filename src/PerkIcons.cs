@@ -19,7 +19,7 @@ namespace PerkBeverages
         private static readonly Dictionary<string, Texture2D> Images = new Dictionary<string, Texture2D>();
 
         // Bumped whenever the pictures change, so the game's disk cache of older ones is retired
-        private const int Salt = 0x50420003;
+        private const int Salt = 0x50420005; // 2026-11-26: bottles re-rendered (PHD has its own label now; before: the drink glow red only on Jugg)
 
         public static void Enable(Harmony harmony)
         {

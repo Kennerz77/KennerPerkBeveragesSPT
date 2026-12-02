@@ -24,7 +24,7 @@ namespace PerkBeverages
     {
         public const string PluginGuid = "com.kennerz.perkbeverages"; // same GUID as the server mod (Forge rule)
         public const string PluginName = "Kenner-PerkBeverages";     // Forge rule: "Username-ModName"
-        public const string PluginVersion = "0.1.0";
+        public const string PluginVersion = "0.2.0";
 
         internal static ManualLogSource Log;
         internal static PerkPlugin Instance;
@@ -69,6 +69,8 @@ namespace PerkBeverages
                 PerkIcons.Enable(harmony);
                 PerkView.Enable(harmony);
                 PerkGlowHooks.Enable(harmony);
+                PerkRaidPhd.Enable(harmony);
+                PerkStashUse.Enable(harmony);
             }
             catch (Exception e)
             {

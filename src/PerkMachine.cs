@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Comfort.Common;
 using EFT;
@@ -382,13 +383,41 @@ namespace PerkBeverages
                 foreach (Material material in renderer.materials)
                 {
                     if (material != null && material.HasProperty(EmissionColor) && material.GetColor(EmissionColor).maxColorComponent > 0.001f)
+                    {
+                        OwnGlowMap(material);
                         _glowing.Add((material, material.GetColor(EmissionColor)));
+                    }
                 }
             }
             _lights = GetComponentsInChildren<Light>(true);
             foreach (Light light in _lights)
                 light.range *= Perk.Scale; // a light's range ignores the machine's scale
             _lightIntensities = _lights.Select(l => l.intensity).ToArray();
+        }
+
+        private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap"), MainTex = Shader.PropertyToID("_MainTex");
+        private static readonly Dictionary<string, Texture2D> GlowMaps = new Dictionary<string, Texture2D>();
+
+        // A machine whose sign is part of its one body material (PHD Flopper) lights all of its colour map, so it glowed
+        // in the dark (user, 2026-12-02): glow\<perk id>.png beside the plugin, the sign alone, in its place. A bundle
+        // built since (PerkImporter takes the material's _e.png) has its own map, and this leaves it alone.
+        private void OwnGlowMap(Material material)
+        {
+            if (!material.HasProperty(EmissionMap) || !material.HasProperty(MainTex)
+                || material.GetTexture(EmissionMap) == null || material.GetTexture(EmissionMap) != material.GetTexture(MainTex))
+                return;
+            if (!GlowMaps.TryGetValue(Perk.Id, out Texture2D map))
+            {
+                string path = Path.Combine(PerkPlugin.Dir, "glow", Perk.Id + ".png");
+                if (File.Exists(path))
+                {
+                    map = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+                    ImageConversion.LoadImage(map, File.ReadAllBytes(path), true);
+                }
+                GlowMaps[Perk.Id] = map;
+            }
+            if (map != null)
+                material.SetTexture(EmissionMap, map);
         }
 
         private void SetupAudio()

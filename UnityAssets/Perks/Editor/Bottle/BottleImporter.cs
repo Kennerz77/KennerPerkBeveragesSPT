@@ -33,6 +33,8 @@ namespace PerkBottle.Editor
             public string World;  // The original world model (loot, icon)
             // Jugg's signed-off colours; the others work theirs out from the original's own maps (null)
             public Color? Glass, Liquid, Cap;
+            // A label of its own (a file beside the project), for a bottle borrowing another's model (PHD)
+            public string Label, CapMap;
         }
 
         public static readonly Bottle[] Bottles =
@@ -45,10 +47,15 @@ namespace PerkBottle.Editor
             new Bottle { Id = "stamin", View = "wpn_t7_zmb_perk_bottle_stimup_view", World = "wpn_t7_zmb_perk_bottle_stimup_world" },
             new Bottle { Id = "revive", View = "wpn_t7_zmb_perk_bottle_rev_view", World = "wpn_t7_zmb_perk_bottle_rev_world" },
             new Bottle { Id = "mule", View = "wpn_t7_zmb_perk_bottle_mule_view", World = "wpn_t7_zmb_perk_bottle_mule_world" },
-            new Bottle { Id = "widow", View = "wpn_t7_zmb_perk_bottle_wido_view", World = "wpn_t7_zmb_perk_bottle_wido_world" },
+            // Widow's Wine: a deep blood red, nearly black, in dark glass (user, 2026-11-30: "isnt widows wine meant to be red or black"; it was
+            // the grey map's greyish purple)
+            new Bottle { Id = "widow", View = "wpn_t7_zmb_perk_bottle_wido_view", World = "wpn_t7_zmb_perk_bottle_wido_world",
+                Glass = new Color(0.2f, 0.035f, 0.045f), Liquid = new Color(0.36f, 0.04f, 0.05f) },
             // PHD Flopper has no the original bottle: Widow's Wine's, in PHD's lavender
             new Bottle { Id = "phd", View = "wpn_t7_zmb_perk_bottle_wido_view", World = "wpn_t7_zmb_perk_bottle_wido_world",
-                Glass = new Color(0.42f, 0.3f, 0.7f), Liquid = new Color(0.55f, 0.42f, 0.85f) },
+                Glass = new Color(0.42f, 0.3f, 0.7f), Liquid = new Color(0.55f, 0.42f, 0.85f),
+                // Its own label (it showed Widow's: user, 2026-11-26), tools\make_phd_label.py, and its cap's foil in purple
+                Label = "i_wpn_t7_zmb_perk_bottle_paper_phd_c.png", CapMap = "i_wpn_t7_zmb_perk_bottle_metal_phd_c.png" },
         };
 
         public static string RigName(Bottle b) => $"item_perk_bottle_{b.Id}_anim";
@@ -611,8 +618,11 @@ namespace PerkBottle.Editor
         /// </summary>
         private static Material BuildMaterial(string name, string modelDir, Bottle b)
         {
-            // The glass material is shared by every bottle, but each tints its own
-            string assetName = name.EndsWith("_glass") ? name + "_" + b.Id : name;
+            // The glass material is shared by every bottle, but each tints its own; a bottle with its own label gets
+            // its own label and cap too (PHD borrows Widow's model: they shared Widow's)
+            bool own = name.EndsWith("_glass") || (b.Label != null && (name.Contains("_paper_") || name.Contains("_metal_")))
+                       || (b.Liquid != null && name.Contains("_water_")); // its own drink colour (Widow's and PHD share a model)
+            string assetName = own ? name + "_" + b.Id : name;
             string path = $"{RgPaths.Materials}/{assetName}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
@@ -622,6 +632,14 @@ namespace PerkBottle.Editor
             }
             string folder = Path.Combine(modelDir, "_images", name);
             string albedo = FindBySuffix(folder, "_c.png"), normal = FindBySuffix(folder, "_n.png"), spec = FindBySuffix(folder, "_s.png");
+            if (b.Label != null && name.Contains("_paper_"))
+                albedo = Path.GetFullPath(Path.Combine(Application.dataPath, "../../labels", b.Label));
+            if (b.CapMap != null && name.Contains("_metal_"))
+                albedo = Path.GetFullPath(Path.Combine(Application.dataPath, "../../labels", b.CapMap));
+            // The drink without the original's foam (white bubbles at its top: user, 2026-11-30 "remove the foamy white stuff
+            // at the top of the other perk drinks")
+            if (name.Contains("_water_") && albedo != null)
+                albedo = Defoam(albedo) ?? albedo;
             mat.SetTexture("_MainTex", albedo != null ? PerkImporter.VibrantCopy(albedo) : null);
             mat.color = Color.white;
             mat.SetTexture("_BumpMap", normal != null ? PerkImporter.Import(normal, TextureImporterType.NormalMap, false) : null);
@@ -663,7 +681,9 @@ namespace PerkBottle.Editor
                 if (mat.GetTexture("_MainTex") is Texture2D drink)
                 {
                     mat.SetTexture("_EmissionMap", drink);
-                    mat.SetColor("_EmissionColor", new Color(0.12f, 0.03f, 0.03f));
+                    // Jugg's own red glow; every other drink a neutral one (its map carries its colour). The red was on
+                    // every bottle and tinted them all (user, 2026-11-26: "only on Jugg")
+                    mat.SetColor("_EmissionColor", b.Id == "jugg" ? new Color(0.12f, 0.03f, 0.03f) : new Color(0.08f, 0.08f, 0.08f));
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                     mat.EnableKeyword("_EMISSION");
                 }
@@ -758,6 +778,54 @@ namespace PerkBottle.Editor
             Color c = mat.color;
             c.a = alpha;
             mat.color = c;
+        }
+
+        /// <summary>
+        /// A copy of a drink's map with its foam covered (see inside). Written under the project's Temp\defoam with the same
+        /// file name, so the import that follows names it as before. Null when it can't be read.
+        /// </summary>
+        private static string Defoam(string source)
+        {
+            try
+            {
+                if (!File.Exists(source))
+                    return null;
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (!tex.LoadImage(File.ReadAllBytes(source)))
+                    return null;
+                // The foam is two squares near the top of every bottle's drink map (the same layout for all: BO3's
+                // wpn_t7_zmb_perk_bottle_*_view), where the drink's surface in the neck takes its colour. Each is covered with
+                // the drink from half the map further down, so the grain stays and nothing white or bubbly is left
+                // (detecting the foam by colour left its dark rims, and missed the grey maps Widow's and Deadshot tint)
+                Color[] px = tex.GetPixels();
+                int w = tex.width, h = tex.height, changed = 0;
+                var squares = new[] { (x0: 0.31f, x1: 0.55f), (x0: 0.68f, x1: 0.93f) };
+                const float top = 0.03f, bottom = 0.25f, shift = 0.5f;
+                foreach (var (x0, x1) in squares)
+                    for (int yi = (int)(top * h); yi < (int)(bottom * h); yi++)
+                    for (int xi = (int)(x0 * w); xi < (int)(x1 * w); xi++)
+                    {
+                        // Image rows run top-down; GetPixels' run bottom-up
+                        int from = yi + (int)(shift * h);
+                        if (from >= h)
+                            continue;
+                        px[(h - 1 - yi) * w + xi] = px[(h - 1 - from) * w + xi];
+                        changed++;
+                    }
+                tex.SetPixels(px);
+                string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp", "defoam"));
+                Directory.CreateDirectory(dir);
+                string outPath = Path.Combine(dir, Path.GetFileName(source));
+                File.WriteAllBytes(outPath, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                Debug.Log($"[Perks] Drink foam painted over: {Path.GetFileName(source)} ({changed} of {px.Length} pixels)");
+                return outPath;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Perks] Drink foam left in {Path.GetFileName(source)}: {e.Message}");
+                return null;
+            }
         }
 
         private static string FindBySuffix(string dir, string suffix) =>

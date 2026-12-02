@@ -21,29 +21,56 @@ internal static class PerkIds
     public const string Prefix = "6a7f9e4b0c0a115000000";
 
     /// <summary>One perk's bottle (item ...b&lt;nn&gt;), its Therapist offer (...a&lt;nn&gt;) and its texts.</summary>
-    public record Perk(string Id, string ItemName, string Name, string ShortName, string Description, MongoId Bottle, MongoId Offer, string Background);
+    public record Perk(string Id, string ItemName, string Name, string ShortName, string Description, MongoId Bottle, MongoId Offer, string Background,
+        string InRaid, (string type, double value, bool absolute, string skill)[] Buffs);
 
     /// <param name="background">The inventory cell colour (EFT's names: red, green, yellow, orange, blue, violet, black...)</param>
-    private static Perk Make(string nn, string id, string name, string shortName, string background, string slogan) =>
+    /// <param name="sting">A line of the perk's jingle (user, 2026-12-02: the description opens with it, the user's picks)</param>
+    /// <param name="colour">The perk drink's own colour: the benefit line is drawn in it (user, 2026-12-02)</param>
+    /// <param name="inRaid">What it does in a normal raid, in capitals: "PERK DRINK: {inRaid}, LASTS FOR ONE RAID"</param>
+    /// <param name="buffs">The game's own buffs it gives for the raid (shown in the item's effect boxes)</param>
+    private static Perk Make(string nn, string id, string name, string shortName, string background, string sting, string colour, string inRaid,
+        params (string type, double value, bool absolute, string skill)[] buffs) =>
         new(id, "item_drink_perk_" + id, name, shortName,
-            $"A bottle of {name} from Dr K's Perk Beverages. {slogan} Best enjoyed cold, straight from the machine.",
-            new MongoId(Prefix + "b" + nn), new MongoId(Prefix + "a" + nn), background);
+            $"\"{sting}\"\n\n<color={colour}><b>PERK DRINK: {inRaid}, LASTS FOR ONE RAID</b></color>\n\nBOTTLE OF {name.ToUpperInvariant()} FROM DR K'S PERK BEVERAGES, ONLY DRINKABLE IN RAID.",
+            new MongoId(Prefix + "b" + nn), new MongoId(Prefix + "a" + nn), background, inRaid, buffs);
 
     /// <summary>Every perk, in the order they were added. Ids are fixed forever (saved profiles hold them).</summary>
     public static readonly Perk[] Perks =
     [
-        Make("01", "jugg", "Jugger-Nog", "Jugg", "red", "\"When you need some help to get by, something to make you feel strong... Reach for Jugger-Nog tonight!\""),
-        Make("02", "speed", "Speed Cola", "Speed", "green", "\"Reload faster, hustle harder. Speed Cola!\""),
-        Make("03", "dtap", "Double Tap Root Beer", "2Tap", "yellow", "\"Twice the shots from every pull. Double Tap Root Beer!\""),
-        Make("04", "deadshot", "Deadshot Daiquiri", "Deadshot", "black", "\"Keep your eye on the target. Deadshot Daiquiri!\""),
-        Make("05", "stamin", "Stamin-Up", "Stamin", "orange", "\"Run further, run faster. Stamin-Up!\""),
-        Make("06", "revive", "Quick Revive", "Revive", "blue", "\"Back on your feet in no time. Quick Revive!\""),
-        Make("07", "mule", "Mule Kick", "Mule", "green", "\"Room for one more in your arsenal. Mule Kick!\""),
-        Make("08", "widow", "Widow's Wine", "Widow", "violet", "\"A bite for anyone who gets too close. Widow's Wine!\""),
-        Make("09", "phd", "PHD Flopper", "PHD", "violet", "\"Dive in and blow them away. PHD Flopper!\""),
+        // Effects in normal raids (user, 2026-11-26; the five below Speed/Stamin/Revive/Mule picked 2026-12-02). The game's own
+        // buffs where it has one (they show in the item's effect boxes and work by themselves): Jugg DamageModifier -0.2 (EFT takes
+        // damage x (1 + value); enemy headshots aren't reduced), Widow Antidote (user, 2026-12-02: poison immunity, not bleeds:
+        // EFT's Perfotoran buff, it clears poisoning and blocks new poisoning and lethal toxins while it lasts). PHD's no fall
+        // damage is the client mod's (PerkRaidPhd: EFT has no fall buff). Jingle lines: the user's (2026-12-02), the rest short
+        // lines from UnityAssets\Perks\Audio\*_sting.wav (faster-whisper medium.en + large-v3)
+        Make("01", "jugg", "Jugger-Nog", "Jugg", "red", "Reach for Jugger-Nog!",
+            "#ff5a4a", "EVERY LIMB TAKES 20% LESS DAMAGE", ("DamageModifier", -0.2, false, "")),
+        Make("02", "speed", "Speed Cola", "Speed", "green", "Speed Cola speeds up your life!",
+            "#5aff6a", "MAG DRILLS +20: FASTER MAG LOADING AND UNLOADING", ("SkillRate", 20, true, "MagDrills")),
+        Make("03", "dtap", "Double Tap Root Beer", "2Tap", "yellow", "Reach for the root beer shelf!",
+            "#ffb43c", "EVERY WEAPON SKILL +20",
+            ("SkillRate", 20, true, "Pistol"), ("SkillRate", 20, true, "Revolver"), ("SkillRate", 20, true, "SMG"), ("SkillRate", 20, true, "Assault"),
+            ("SkillRate", 20, true, "Shotgun"), ("SkillRate", 20, true, "Sniper"), ("SkillRate", 20, true, "DMR"), ("SkillRate", 20, true, "LMG"),
+            ("SkillRate", 20, true, "HMG")),
+        Make("04", "deadshot", "Deadshot Daiquiri", "Deadshot", "black", "Deadshot Daiquiri!",
+            "#dfe5df", "RECOIL CONTROL AND AIM DRILLS +20", ("SkillRate", 20, true, "RecoilControl"), ("SkillRate", 20, true, "AimMaster")),
+        Make("05", "stamin", "Stamin-Up", "Stamin", "orange", "Sounds like it's Stamin-Up time!",
+            "#ffc83c", "MORE STAMINA, AND IT COMES BACK FASTER", ("MaxStamina", 50, true, ""), ("StaminaRate", 1.5, true, "")),
+        Make("06", "revive", "Quick Revive", "Revive", "blue", "You need a little Revive?",
+            "#5ac8ff", "YOUR HEALTH SLOWLY COMES BACK", ("HealthRate", 0.5, true, "")),
+        Make("07", "mule", "Mule Kick", "Mule", "green", "He was el burro!",
+            "#7ddc5a", "CARRY 25% MORE WEIGHT BEFORE IT SLOWS YOU DOWN", ("WeightLimit", 0.25, false, "")),
+        Make("08", "widow", "Widow's Wine", "Widow", "violet", "With Widow's Wine, you're mine!",
+            "#ff4d78", "POISON CAN'T TOUCH YOU", ("Antidote", 0, true, "")),
+        Make("09", "phd", "PHD Flopper", "PHD", "violet", "When you dive to prone, it's gonna shake you to the bone!",
+            "#b48cff", "NO FALL DAMAGE"),
     ];
 
     public static IEnumerable<MongoId> AllBottles => Perks.Select(p => p.Bottle);
+
+    /// <summary>A perk bottle's template (...b&lt;nn&gt;; the ...a&lt;nn&gt; offers are never items): kept out of saved profiles (PerkProfileStore).</summary>
+    public static bool IsOurs(string? templateId) => templateId != null && templateId.StartsWith(Prefix + "b");
 
     // Vanilla: the Pevko beer bottle (a glass bottle the bottles are cloned from, model too until ours exists)
     public static readonly MongoId Beer = new("62a09f32621468534a797acb");
@@ -70,7 +97,9 @@ public class PerkItemLoader(
     TemplateTable templateTable,
     ItemConfig itemConfig,
     RagfairConfig ragfairConfig,
-    ItemFilterService itemFilterService) : IOnLoad
+    ItemFilterService itemFilterService,
+    GlobalTable globalTable,
+    TradersTable tradersTable) : IOnLoad
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
@@ -78,10 +107,11 @@ public class PerkItemLoader(
         var added = new List<string>();
         foreach (PerkIds.Perk perk in PerkIds.Perks)
         {
-            TemplateItem? item = Clone(perk.Bottle, perk.ItemName, config.BottlePrice, perk.Name, perk.ShortName, perk.Description);
+            // Worth nothing anywhere (user, 2026-12-02: "no traders should ever take them or give them 0 value")
+            TemplateItem? item = Clone(perk.Bottle, perk.ItemName, 0, perk.Name, perk.ShortName, perk.Description);
             if (item?.Properties == null)
                 continue;
-            Bottle(item.Properties, perk.Background);
+            Bottle(item.Properties, perk.Background, AddBuffs(perk));
             UseOwnModels(item.Properties, perk.Id);
             added.Add(perk.Name);
         }
@@ -90,21 +120,46 @@ public class PerkItemLoader(
         return Task.CompletedTask;
     }
 
-    /// <summary>A drink like the beer it's cloned from, minus the alcohol: a little water, no other effect (yet).</summary>
-    private static void Bottle(TemplateItemProperties props, string background)
+    // A raid's worth of the game's own buffs: an hour (a raid ends well before; nothing carries out of it)
+    private const double RaidSeconds = 3600;
+
+    /// <summary>
+    /// The perk's game buffs as its own stimulator entry in globals (Buffs_PerkBeverages_&lt;id&gt;), for the item's effect
+    /// boxes and their effect in a raid. The client mod blanks them in zombies matches (the zombies perk is the effect
+    /// there). Null when the perk has none.
+    /// </summary>
+    private string? AddBuffs(PerkIds.Perk perk)
+    {
+        if (perk.Buffs.Length == 0)
+            return null;
+        Dictionary<string, IEnumerable<Buff>>? table = globalTable.Configuration?.Health?.Effects?.Stimulator?.Buffs;
+        if (table == null)
+            return null;
+        string name = "Buffs_PerkBeverages_" + perk.Id;
+        table[name] = perk.Buffs.Select(b => new Buff
+        {
+            BuffType = b.type, Chance = 1, Delay = 1, Duration = RaidSeconds, Value = b.value, AbsoluteValue = b.absolute, SkillName = b.skill ?? "",
+        }).ToList();
+        return name;
+    }
+
+    /// <summary>A drink like the beer it's cloned from, minus the alcohol: some water, and its perk's game buffs for the raid.</summary>
+    private static void Bottle(TemplateItemProperties props, string background, string? buffs)
     {
         props.EffectsHealth = new Dictionary<HealthFactor, EffectsHealthProperties>
         {
-            [HealthFactor.Hydration] = new() { Value = 10 },
+            // Every bottle +20 (user, 2026-12-02)
+            [HealthFactor.Hydration] = new() { Value = 20 },
         };
         props.EffectsDamage = new Dictionary<DamageEffectType, EffectsDamageProperties>();
-        props.StimulatorBuffs = "";
+        props.StimulatorBuffs = buffs ?? "";
         props.MaxResource = 1;
-        // EFT keeps the drink going until its effect's timer ends. The game reads this as whole seconds (0.3 became 0 and
-        // the drink never finished): the client mod times our bottles itself, in fractions (F12 "Bottle: time at mouth")
-        props.FoodUseTime = 1;
+        // The drink's own length in seconds (cap off, two swigs, the throw): shown on the item. EFT reads it as whole
+        // seconds; the client mod times the drink itself (F12 "Bottle: time at mouth")
+        props.FoodUseTime = 3; // the client mod shows its PerkStashUse.ShownUseTime (the measured drink) on the item
         props.BackgroundColor = background;
         props.CanSellOnRagfair = false;
+        props.CanRequireOnRagfair = false;
     }
 
     /// <summary>
@@ -138,6 +193,20 @@ public class PerkItemLoader(
         }
         itemFilterService.AddItemToBlacklistCache(all);
         itemFilterService.AddItemToLootableBlacklistCache(all);
+        // No trader (Fence included, and any mod trader already loaded) buys them: every trader's "won't buy" list
+        int traders = 0;
+        foreach (Trader? trader in tradersTable.Values)
+        {
+            TraderBase? b = trader?.Base;
+            if (b == null)
+                continue;
+            b.ItemsBuyProhibited ??= new ItemBuyData { Category = new HashSet<MongoId>(), IdList = new HashSet<MongoId>() };
+            b.ItemsBuyProhibited.IdList ??= new HashSet<MongoId>();
+            foreach (MongoId id in all)
+                b.ItemsBuyProhibited.IdList.Add(id);
+            traders++;
+        }
+        logger.Info($"[PerkBeverages] Perk bottles: no trader buys them ({traders} traders), worth nothing, never on the flea");
     }
 
     private TemplateItem? Clone(MongoId id, string name, int price, string locName, string shortName, string description)
@@ -175,8 +244,14 @@ public class PerkItemLoader(
 [Injectable(TypePriority = OnLoadOrder.SaveCallbacks + 1)]
 public class PerkBottleSweep(ISptLogger<PerkBottleSweep> logger, SaveServer saveServer) : IOnLoad
 {
+    // Off since 2026-11-26: the bottles are Dr. K's Lab rewards for normal raids now (bought, mailed, carried in), so a
+    // profile may keep them; the sweep took a bought bottle away on the next server start
+    private const bool SweepOn = false;
+
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
+        if (!SweepOn)
+            return Task.CompletedTask;
         var bottles = new HashSet<MongoId>(PerkIds.AllBottles);
         foreach (var (id, profile) in saveServer.GetProfiles())
         {

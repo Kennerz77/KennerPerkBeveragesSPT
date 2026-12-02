@@ -50,6 +50,11 @@
       <IconFiles Include="$(MSBuildProjectDirectory)\..\icons\*.png" />
     </ItemGroup>
     <Copy SourceFiles="@(IconFiles)" DestinationFolder="$(PluginOutputPath)\icons" />
+    <!-- a machine's own emission map where its bundle lights the whole colour map (glow\<perk id>.png; PHD Flopper) -->
+    <ItemGroup>
+      <GlowFiles Include="$(MSBuildProjectDirectory)\..\glow\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(GlowFiles)" DestinationFolder="$(PluginOutputPath)\glow" />
     <Message Importance="high" Text="Copied $(TargetFileName) -> $(PluginOutputPath)" />
   </Target>
 
