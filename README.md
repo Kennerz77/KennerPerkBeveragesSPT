@@ -59,5 +59,6 @@ Delete `BepInEx\plugins\PerkBeverages\` and `SPT_Runtime\user\mods\PerkBeverages
 
 ## Changelog
 
+- **0.2.1:** brighter perk bottles that look like real drinks; the label faces you while you drink; the Mule Kick machine's bottles look right; fixed a stutter the first time you open a menu in a raid.
 - **0.2.0:** perk bottles bought in Dr K's SPZombies (Dr. K's Lab) can be drunk in normal raids, each with its own effect for that raid; the PHD Flopper machine no longer glows in the dark; bottles are kept out of your profile files, so uninstalling leaves nothing behind; new bottle pictures.
 - **0.1.0:** first release, as part of Dr K's SPZombies.

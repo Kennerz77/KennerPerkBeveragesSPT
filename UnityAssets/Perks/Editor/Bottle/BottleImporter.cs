@@ -40,7 +40,7 @@ namespace PerkBottle.Editor
         public static readonly Bottle[] Bottles =
         {
             new Bottle { Id = "jugg", View = "wpn_t7_zmb_perk_bottle_jugg_view", World = "wpn_t7_zmb_perk_bottle_jugg_world",
-                Glass = new Color(0.55f, 0.12f, 0.1f), Liquid = new Color(0.62f, 0.22f, 0.2f), Cap = new Color(2.2f, 1.9f, 1.9f) },
+                Glass = new Color(0.68f, 0.15f, 0.12f), Liquid = new Color(0.76f, 0.27f, 0.24f), Cap = new Color(2.2f, 1.9f, 1.9f) },   // x1.22: brighter (user, 2026-12-06)
             new Bottle { Id = "speed", View = "wpn_t7_zmb_perk_bottle_speed_view", World = "wpn_t7_zmb_perk_bottle_speed_world" },
             new Bottle { Id = "dtap", View = "wpn_t7_zmb_perk_bottle_2tap_view", World = "wpn_t7_zmb_perk_bottle_2tap_world" },
             new Bottle { Id = "deadshot", View = "wpn_t7_zmb_perk_bottle_ds_view", World = "wpn_t7_zmb_perk_bottle_ds_world" },
@@ -53,7 +53,7 @@ namespace PerkBottle.Editor
                 Glass = new Color(0.2f, 0.035f, 0.045f), Liquid = new Color(0.36f, 0.04f, 0.05f) },
             // PHD Flopper has no the original bottle: Widow's Wine's, in PHD's lavender
             new Bottle { Id = "phd", View = "wpn_t7_zmb_perk_bottle_wido_view", World = "wpn_t7_zmb_perk_bottle_wido_world",
-                Glass = new Color(0.42f, 0.3f, 0.7f), Liquid = new Color(0.55f, 0.42f, 0.85f),
+                Glass = new Color(0.52f, 0.37f, 0.86f), Liquid = new Color(0.66f, 0.5f, 1f),
                 // Its own label (it showed Widow's: user, 2026-11-26), tools\make_phd_label.py, and its cap's foil in purple
                 Label = "i_wpn_t7_zmb_perk_bottle_paper_phd_c.png", CapMap = "i_wpn_t7_zmb_perk_bottle_metal_phd_c.png" },
         };
@@ -93,8 +93,12 @@ namespace PerkBottle.Editor
         /// </summary>
         private const float ViewBottleScale = 0.92f;
 
-        /// <summary>The bottle turned about its own length so its label faces the player while drinking (degrees).</summary>
-        private const float LabelSpin = 180f;
+        /// <summary>
+        /// The bottle turned about its own length so its label faces the player while drinking (degrees). 180 showed the
+        /// back of the bottle, the logo turned away (user, 2026-12-05: "the side with the bottle logo should be near or
+        /// facing the player"): the original's own way round.
+        /// </summary>
+        private const float LabelSpin = 0f;
 
         /// <summary>the original's notetracks to EFT sound events ("Snd" + name in the BaseSoundPlayer), and the clip for each.</summary>
         private static readonly Dictionary<string, (string sound, string clip)> Notes = new Dictionary<string, (string, string)>
@@ -667,23 +671,40 @@ namespace PerkBottle.Editor
                 // frame and the bottle flickered between full and empty)
                 mat.SetColor("_SpecColor", new Color(0.25f, 0.22f, 0.22f));
                 mat.SetFloat("_Glossiness", 0.9f);
-                mat.color = b.Glass ?? Tint(FindBySuffix(Path.Combine(modelDir, "_images", WaterName(modelDir)), "_c.png"), 0.55f);
-                Transparent(mat, 0.45f);
+                mat.color = b.Glass ?? Tint(FindBySuffix(Path.Combine(modelDir, "_images", WaterName(modelDir)), "_c.png"), 0.68f);
+                // 0.45 let the whole bottle read as see-through (user, 2026-12-05): a denser coloured glass. 0.65 still
+                // too see-through and dull (user, 2026-12-06: "make perk colas brighter and less transparent"): 0.8, and
+                // the tint's peak 0.55 -> 0.68. The dense glass then laid its darker tint over the drink and the bottle
+                // read dark (user, 2026-12-06: "return perk drinks to their brighter selves"): 0.6, so the bright drink
+                // shows through it
+                Transparent(mat, 0.6f);
                 mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 10;
             }
             else if (name.Contains("_water_"))
             {
-                // The drink: solid, so the bottle always reads full, with a faint glow of its own colour like the original's
-                mat.SetColor("_SpecColor", new Color(0.2f, 0.18f, 0.18f));
-                mat.SetFloat("_Glossiness", 0.8f);
+                // The drink, with a faint glow of its own colour like the original's. It was solid so the bottle always
+                // read full, but then it looked like painted plastic (user, 2026-12-05: "the perk bottles colours are a
+                // bit too solid rather than seeming like a liquid"). Now a little see-through and wet-glossy. It keeps a
+                // fixed place in the draw order, just before the glass (Transparent + 10), so the two never swap and
+                // flicker between full and empty as they did when both were see-through without one.
+                mat.SetColor("_SpecColor", new Color(0.3f, 0.28f, 0.28f));
+                mat.SetFloat("_Glossiness", 0.93f);
                 // Deeper red than the original's bright map
                 mat.color = b.Liquid ?? new Color(0.78f, 0.78f, 0.78f);
+                // 0.8 read a touch too see-through (user, 2026-12-05: "very very slightly less transparency"), 0.85 still
+                // "way too see through" (same day, in game): solid, the gloss and faint glow keeping it a drink. Then
+                // "slightly transparent, and I mean slightly" (user, 2026-12-06): 0.92
+                Transparent(mat, 0.92f);
+                mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 5;
                 if (mat.GetTexture("_MainTex") is Texture2D drink)
                 {
                     mat.SetTexture("_EmissionMap", drink);
                     // Jugg's own red glow; every other drink a neutral one (its map carries its colour). The red was on
                     // every bottle and tinted them all (user, 2026-11-26: "only on Jugg")
-                    mat.SetColor("_EmissionColor", b.Id == "jugg" ? new Color(0.12f, 0.03f, 0.03f) : new Color(0.08f, 0.08f, 0.08f));
+                    // A little more glow than before (0.12 / 0.08) now that the drink lets light through
+                    // Brighter again (user, 2026-12-06): 0.16 / 0.11 -> 0.3 / 0.2. And x1.5 in hand (user, 2026-12-07,
+                    // after the Kino lighting pass: "perk drinks could be a bit brighter too"; the bottle in hand)
+                    mat.SetColor("_EmissionColor", b.Id == "jugg" ? new Color(0.45f, 0.12f, 0.105f) : new Color(0.3f, 0.3f, 0.3f));
                     mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                     mat.EnableKeyword("_EMISSION");
                 }

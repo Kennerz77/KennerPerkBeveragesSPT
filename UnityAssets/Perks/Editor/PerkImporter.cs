@@ -286,7 +286,11 @@ public static class PerkImporter
         // Glass (the window over Stamin-Up's five bottles, the Speed Cola and Mule Kick fronts): see-through and
         // glossy, a faint dirty tint, so what's behind it shows (drawn solid it was a grey panel)
         if (se.Name.EndsWith("_glass"))
+        {
             SetGlass(mat);
+            if (se.Name.Contains("three_gun") && albedo != null)
+                BottlesSolid(mat, albedo);
+        }
 
         EditorUtility.SetDirty(mat);
         return mat;
@@ -310,6 +314,36 @@ public static class PerkImporter
         mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         Color c = mat.color;
         c.a = 0.18f;
+        mat.color = c;
+    }
+
+    // Mule Kick's six bottles are part of its glass (the green bottle in the colour atlas, UV v above 0.3; the front
+    // window is the strip below 0.15), so at the glass's faint 0.18 they showed as dim green swirls in their holes
+    // (user, 2026-12-07: "mule kick machine boittles inside are weird looking not right they look fine in speed cola").
+    // A copy of the colour map (name_a.png) carries the see-through in its alpha: the bottles nearly solid, the window
+    // as faint as the other machines' glass; the material's own alpha goes to 1.
+    private const float BottleAlpha = 0.92f, WindowAlpha = 0.18f, BottleFromV = 0.3f;
+
+    private static void BottlesSolid(Material mat, Texture2D albedo)
+    {
+        string sourcePath = AssetDatabase.GetAssetPath(albedo);
+        string assetPath = $"{TextureDir}/{Path.GetFileNameWithoutExtension(sourcePath)}_a.png";
+        if (Stale(assetPath, sourcePath))
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
+            tex.LoadImage(File.ReadAllBytes(sourcePath));
+            Color[] pixels = tex.GetPixels();
+            int w = tex.width;
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i].a = (i / w) / (float)tex.height >= BottleFromV ? BottleAlpha : WindowAlpha;
+            tex.SetPixels(pixels);
+            File.WriteAllBytes(assetPath, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(assetPath);
+        }
+        mat.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath));
+        Color c = mat.color;
+        c.a = 1f;
         mat.color = c;
     }
 

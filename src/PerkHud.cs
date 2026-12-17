@@ -52,7 +52,14 @@ namespace PerkBeverages
                     _looked = true;
                     System.Type type = HarmonyLib.AccessTools.TypeByName("ConfigurationManager.ConfigurationManager");
                     _displaying = type == null ? null : HarmonyLib.AccessTools.Property(type, "DisplayingWindow");
-                    _configManager = type == null ? null : FindObjectOfType(type);
+                    // From BepInEx's plugin list, not a scene search: FindObjectOfType in a raid was a 140 ms frame the
+                    // first time the cursor showed (Kenner ZM log, 2026-12-13)
+                    foreach (BepInEx.PluginInfo info in BepInEx.Bootstrap.Chainloader.PluginInfos.Values)
+                        if (type != null && info?.Instance != null && type.IsInstanceOfType(info.Instance))
+                        {
+                            _configManager = info.Instance;
+                            break;
+                        }
                 }
                 try
                 {
@@ -62,6 +69,22 @@ namespace PerkBeverages
                 {
                     return false;
                 }
+            }
+        }
+
+        // Every perk icon read and decoded ahead, one a frame from the start, not on the frame a perk is first drunk
+        private System.Collections.IEnumerator Start()
+        {
+            string dir = Path.Combine(PerkPlugin.Dir, "icons");
+            if (!Directory.Exists(dir))
+                yield break;
+            foreach (string file in Directory.GetFiles(dir, "*.png"))
+            {
+                string perk = Path.GetFileNameWithoutExtension(file);
+                if (perk.StartsWith("bottle_"))
+                    continue; // the bottles' own pictures, not the HUD's
+                yield return null;
+                Icon(perk);
             }
         }
 

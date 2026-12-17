@@ -24,7 +24,7 @@ namespace PerkBeverages
     {
         public const string PluginGuid = "com.kennerz.perkbeverages"; // same GUID as the server mod (Forge rule)
         public const string PluginName = "Kenner-PerkBeverages";     // Forge rule: "Username-ModName"
-        public const string PluginVersion = "0.2.0";
+        public const string PluginVersion = "0.2.1";
 
         internal static ManualLogSource Log;
         internal static PerkPlugin Instance;
